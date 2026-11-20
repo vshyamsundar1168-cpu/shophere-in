@@ -1548,6 +1548,7 @@ if(window.location.protocol==='file:'){
         <select id="analyticsRange" onchange="loadAnalytics()" style="padding:8px 12px;border:1.5px solid var(--b);border-radius:8px;font-size:.84rem;outline:none"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365" selected>All Time</option></select>
         <button onclick="loadAnalytics()" style="padding:8px 16px;background:var(--p);color:#fff;border:none;border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer">Refresh</button>
         <button onclick="reGeoVisits()" style="padding:8px 14px;background:#eff6ff;color:#3b82f6;border:1.5px solid #bfdbfe;border-radius:8px;font-size:.78rem;font-weight:600;cursor:pointer" title="Re-lookup old Unknown locations">Fix Unknown</button>
+        <button onclick="cleanBotVisits()" style="padding:8px 14px;background:#fef2f2;color:#dc2626;border:1.5px solid #fecaca;border-radius:8px;font-size:.78rem;font-weight:600;cursor:pointer" title="Delete all Cloudflare bot visits">🤖 Clean Bots</button>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px">
@@ -5260,6 +5261,19 @@ function adminLogout() {
 
 <script>
 // -- Analytics -----------------------------------------------------------------
+async function cleanBotVisits(){
+  if(!confirm('This will permanently delete all bot/Cloudflare Unknown visits from analytics.\n\nReal visitor data is kept.\n\nContinue?')) return;
+  const btn = document.querySelector('button[onclick="cleanBotVisits()"]');
+  if(btn){ btn.disabled=true; btn.textContent='⏳ Cleaning...'; }
+  try{
+    const r = await fetch('/api/analytics/clean-bots',{method:'POST'});
+    const d = await r.json();
+    toast('✅ Deleted ' + d.deleted + ' bot visits. Analytics now shows real visitors only.');
+    loadAnalytics();
+  }catch(e){ toast('❌ Failed: '+e.message); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent='🤖 Clean Bots'; } }
+}
+
 async function reGeoVisits(){
   toast('Looking up unknown locations... please wait');
   try{

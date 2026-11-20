@@ -1229,6 +1229,21 @@ if (false && host && host.endsWith('.onrender.com')) {
       }
     }
 
+    // -- CLEAN BOT VISITS -- delete all Unknown/Cloudflare bot visits ------------
+    if (p === '/api/analytics/clean-bots' && m === 'POST') {
+      const db = getDb();
+      const result = await db.collection('visits').deleteMany({
+        $or: [
+          { tz: { $in: ['', null] } },
+          { ip: { $regex: '^2a06:98c0' } },
+          { ip: { $regex: '^2606:4700' } },
+          { country: 'Unknown', city: 'Unknown', tz: '' }
+        ]
+      });
+      console.log(`[CLEAN-BOTS] deleted ${result.deletedCount} bot visits`);
+      return sendJSON(res, 200, { ok: true, deleted: result.deletedCount });
+    }
+
     // -- DELETE ALL BROKEN IMAGES (old Cloudinary) --------------------------------
     // POST /api/clear-broken-images -- removes all broken cloudinary image URLs
     if (p === '/api/clear-broken-images' && m === 'POST') {
@@ -1881,12 +1896,25 @@ if (false && host && host.endsWith('.onrender.com')) {
         const db = getDb();
         // IP from header (in case client didn't send it)
         const serverIp = (req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim().replace('::ffff:','');
+
+        // Block Cloudflare bots and crawlers -- they have no timezone and no real UA
+        // Real browsers always send timezone; bots never do
+        const ip = body.ip || serverIp || '';
+        const isBot = !body.tz ||                          // no timezone = not a real browser
+          ip.startsWith('2a06:98c0') ||                   // Cloudflare IP range
+          ip.startsWith('2606:4700') ||                   // Cloudflare IP range
+          (body.ua||'').includes('bot') ||
+          (body.ua||'').includes('crawler') ||
+          (body.ua||'').includes('spider') ||
+          (body.ua||'').toLowerCase().includes('cloudflare');
+        if (isBot) return sendJSON(res, 200, { ok: true, skipped: true });
+
         const visit = {
-          ip:          body.ip      || serverIp || '',
+          ip:          ip,
           country:     body.country || 'Unknown',
           city:        body.city    || 'Unknown',
           region:      body.region  || '',
-          countryCode: body.country || '',  // ipinfo returns 2-letter code in 'country'
+          countryCode: body.country || '',
           loc:         body.loc     || '',
           page:        body.page    || '/',
           ref:         body.ref     || '',
