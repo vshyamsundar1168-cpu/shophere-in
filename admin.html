@@ -2192,7 +2192,7 @@ let allProds = [];
 async function loadProducts() {
   document.getElementById('prodBody').innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:#64748b">Loading...</td></tr>';
   try {
-    var res = await fetch('/api/products?limit=500');
+    var res = await fetch('/api/products?limit=500&admin=true');
     var data = await res.json();
     allProds = data.products || data;
     document.getElementById('prodBody').innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:green">Fetched ' + allProds.length + ' products. Rendering...</td></tr>';
@@ -2994,7 +2994,7 @@ async function saveManualOrder() {
 // -- Reviews -------------------------------------------------------------------
 async function loadReviews() {
   try {
-    const res = await fetch('/api/products?limit=500');
+    const res = await fetch('/api/products?limit=500&admin=true');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const prods = data.products || data;
@@ -3244,7 +3244,7 @@ async function loadCategories() {
   try {
     const [catsRes, prodsRes] = await Promise.all([
       fetch('/api/categories'),
-      fetch('/api/products?limit=500')
+      fetch('/api/products?limit=500&admin=true')
     ]);
     if (!catsRes.ok) throw new Error('Categories fetch failed: HTTP ' + catsRes.status);
     if (!prodsRes.ok) throw new Error('Products fetch failed: HTTP ' + prodsRes.status);
@@ -5189,7 +5189,7 @@ function impDownloadTemplate(supplier) {
 
 async function loadPushedProducts() {
   try {
-    const res  = await fetch('/api/products?limit=500');
+    const res  = await fetch('/api/products?limit=500&admin=true');
     const data = await res.json();
     const prods = (data.products || data).filter(p => p.importMethod === 'extension');
     const el = document.getElementById('pushedProductsList');
@@ -5675,7 +5675,7 @@ async function loadInventory() {
     if (typeof loadCustomCols === 'function') {
       try { await loadCustomCols(); } catch(e) {}
     }
-    const prodRes = await fetch('/api/products?limit=500');
+    const prodRes = await fetch('/api/products?limit=500&admin=true');
     const data = await prodRes.json();
     invProds = data.products || data;
     populateCatDropdown('invBulkCat', true);
