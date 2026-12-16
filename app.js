@@ -1324,7 +1324,13 @@ function startCheckout(){
   document.getElementById('coTotal').innerHTML='&#8377;'+cartTotal().toLocaleString('en-IN',{minimumFractionDigits:2});
   openOverlay('checkoutModal');
 }
-function coGoStep(n){coStep=n;updateCoSteps();}
+function coGoStep(n){
+  coStep=n;
+  updateCoSteps();
+  // Scroll modal back to top when changing steps so UPI is visible
+  const modal = document.getElementById('checkoutModal');
+  if(modal) modal.scrollTop = 0;
+}
 function updateCoSteps(){
   for(let i=1;i<=4;i++){
     document.getElementById('cst'+i).className='cs-step'+(i===coStep?' active':i<coStep?' done':'');
