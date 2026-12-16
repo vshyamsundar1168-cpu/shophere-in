@@ -845,7 +845,7 @@ if (false && host && host.endsWith('.onrender.com')) {
           hostname: CF_BASE, port: 443, method: 'POST', path: '/pg/orders',
           headers: {
             'Content-Type': 'application/json',
-            'x-api-version': '2023-08-01',
+            'x-api-version': '2025-01-01',
             'x-client-id': CF_APP_ID,
             'x-client-secret': CF_SECRET,
             'Content-Length': Buffer.byteLength(testPayload)
@@ -877,7 +877,7 @@ if (false && host && host.endsWith('.onrender.com')) {
           customer_phone: body.customerPhone || '9999999999'
         },
         order_meta: {
-          return_url: `https://shophere.in/?order_id=${orderId}&order_token={order_token}`
+          return_url: `https://shophere.in/return?order_id={order_id}`
         }
       });
       const cfResult = await new Promise((resolve, reject) => {
@@ -888,7 +888,7 @@ if (false && host && host.endsWith('.onrender.com')) {
           path: '/pg/orders',
           headers: {
             'Content-Type':  'application/json',
-            'x-api-version': '2023-08-01',
+            'x-api-version': '2025-01-01',
             'x-client-id':   CF_APP_ID,
             'x-client-secret': CF_SECRET,
             'Content-Length': Buffer.byteLength(payload)
@@ -930,7 +930,7 @@ if (false && host && host.endsWith('.onrender.com')) {
           method: 'GET',
           path: `/pg/orders/${cfOrderId}`,
           headers: {
-            'x-api-version': '2023-08-01',
+            'x-api-version': '2025-01-01',
             'x-client-id':   CF_APP_ID,
             'x-client-secret': CF_SECRET
           }
