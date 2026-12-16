@@ -1999,7 +1999,7 @@ if (false && host && host.endsWith('.onrender.com')) {
     // -- STATIC HTML/CSS/JS ----------------------------------------------------
     // Force fresh admin.html with version check
     if (p === '/admin.html' || p === '/admin') {
-      const ver = '0907001';
+      const ver = '1216001';
       if (sp.get('v') !== ver) {
         res.writeHead(302, { 'Location': '/admin.html?v=' + ver, 'Cache-Control': 'no-store' });
         return res.end();
