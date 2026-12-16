@@ -1365,55 +1365,64 @@ async function placeOrder(){
     payment:selectedPayment
   };
 
-  // CASHFREE — for UPI, Card, NetBanking, Wallet
+  // RAZORPAY — for UPI, Card, NetBanking, Wallet
   try{
-    // Step 1: Create Cashfree order on server
-    const cfRes = await fetch('/api/cashfree/order', {
+    // Step 1: Create Razorpay order on server
+    const rzpRes = await fetch('/api/razorpay/order', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         amount:        total,
         customerName:  payload.name,
-        customerEmail: payload.email || 'customer@shophere.in',
-        customerPhone: payload.phone,
-        customerId:    'cust_' + Date.now()
+        customerPhone: payload.phone
       })
     });
-    const cfData = await cfRes.json();
-    if(!cfRes.ok) throw new Error(cfData.error || 'Cashfree order creation failed');
+    const rzpData = await rzpRes.json();
+    if(!rzpRes.ok) throw new Error(rzpData.error || 'Payment order creation failed');
 
-    // Step 2: Load Cashfree JS SDK and open checkout
-    if(!window.Cashfree){
+    // Step 2: Load Razorpay JS SDK
+    if(!window.Razorpay){
       await new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = cfData.env === 'sandbox'
-          ? 'https://sdk.cashfree.com/js/v3/cashfree.js'
-          : 'https://sdk.cashfree.com/js/v3/cashfree.js';
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
         s.onload = resolve; s.onerror = reject;
         document.head.appendChild(s);
       });
     }
 
-    const cashfree = window.Cashfree({ mode: cfData.env === 'sandbox' ? 'sandbox' : 'production' });
-
-    // Step 3: Open Cashfree Checkout
-    const checkoutOptions = {
-      paymentSessionId: cfData.paymentSessionId,
-      returnUrl: window.location.origin + '/?order_id=' + cfData.orderId,
-      onSuccess: async function(data){
-        // Step 4: Verify payment on server
+    // Step 3: Open Razorpay Checkout
+    const rzp = new window.Razorpay({
+      key:         rzpData.keyId,
+      amount:      rzpData.amount,
+      currency:    rzpData.currency,
+      order_id:    rzpData.orderId,
+      name:        'ShopHere.in',
+      description: 'Order Payment',
+      image:       '/uploads/logo.png',
+      prefill: {
+        name:    payload.name,
+        contact: payload.phone,
+        email:   payload.email || 'customer@shophere.in'
+      },
+      theme: { color: '#f97316' },
+      handler: async function(response){
+        // Step 4: Verify payment signature on server
         try{
-          const verRes = await fetch('/api/cashfree/verify', {
+          const verRes = await fetch('/api/razorpay/verify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderId: cfData.orderId })
+            body: JSON.stringify({
+              razorpay_order_id:   response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature:  response.razorpay_signature
+            })
           });
           const verData = await verRes.json();
           if(!verData.success) throw new Error(verData.error || 'Payment verification failed');
           // Step 5: Place order in DB
-          payload.payment      = selectedPayment;
-          payload.cashfreePaymentId = verData.paymentId;
-          payload.cashfreeOrderId   = cfData.orderId;
+          payload.payment          = selectedPayment;
+          payload.razorpayPaymentId = verData.paymentId;
+          payload.razorpayOrderId   = rzpData.orderId;
           const orderRes = await fetch('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1421,18 +1430,14 @@ async function placeOrder(){
           });
           const order = await orderRes.json();
           if(!orderRes.ok) throw new Error(order.error || 'Order failed');
-          _confirmOrder(order, 'Cashfree | ' + selectedPayment.toUpperCase());
+          _confirmOrder(order, 'Razorpay | ' + selectedPayment.toUpperCase());
         }catch(e){ toast('Payment verified but order failed: ' + e.message); }
       },
-      onFailure: function(data){
-        toast('Payment failed: ' + (data.order?.errorText || 'Please try again'));
-      },
-      onError: function(error){
-        toast('Payment error: ' + (error.message || 'Unknown error'));
+      modal: {
+        ondismiss: function(){ toast('Payment cancelled. Your cart is saved.'); }
       }
-    };
-
-    cashfree.checkout(checkoutOptions);
+    });
+    rzp.open();
 
   }catch(e){
     toast('Payment error: ' + e.message);

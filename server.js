@@ -808,145 +808,67 @@ if (false && host && host.endsWith('.onrender.com')) {
       return sendJSON(res,200,result);
     }
 
-    // -- CASHFREE PAYMENT GATEWAY --------------------------------------------
-    const CF_APP_ID  = process.env.CASHFREE_APP_ID  || '';
-    const CF_SECRET  = process.env.CASHFREE_SECRET_KEY || '';
-    const CF_ENV     = process.env.CASHFREE_ENV || 'production';
-    const CF_BASE    = CF_ENV === 'sandbox'
-      ? 'sandbox.cashfree.com'
-      : 'api.cashfree.com';
+    // -- RAZORPAY PAYMENT GATEWAY --------------------------------------------
+    const RZP_KEY_ID     = process.env.RAZORPAY_KEY_ID     || 'rzp_live_i3GVk6d3F5AeM7';
+    const RZP_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'jRhEcLdI2T6fxqaBwWnlCSTk';
 
-    // Debug: check if keys are loaded
-    if (p==='/api/cashfree/check' && m==='GET') {
-      return sendJSON(res, 200, {
-        appIdSet: CF_APP_ID ? `${CF_APP_ID.substring(0,6)}...` : 'NOT SET',
-        secretSet: CF_SECRET ? 'SET' : 'NOT SET',
-        env: CF_ENV,
-        base: CF_BASE
-      });
-    }
-
-    // Test: make a real Cashfree API call and return raw response
-    if (p==='/api/cashfree/test' && m==='GET') {
-      const https = require('https');
-      const testPayload = JSON.stringify({
-        order_id: 'TEST_' + Date.now(),
-        order_amount: 1.00,
-        order_currency: 'INR',
-        customer_details: {
-          customer_id: 'test_cust_001',
-          customer_name: 'Test Customer',
-          customer_email: 'test@shophere.in',
-          customer_phone: '9999999999'
-        }
-      });
-      const rawResult = await new Promise((resolve) => {
-        const req2 = https.request({
-          hostname: CF_BASE, port: 443, method: 'POST', path: '/pg/orders',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-version': '2025-01-01',
-            'x-client-id': CF_APP_ID,
-            'x-client-secret': CF_SECRET,
-            'Content-Length': Buffer.byteLength(testPayload)
-          }
-        }, (res2) => {
-          let d = ''; res2.on('data', c => d += c);
-          res2.on('end', () => resolve({ status: res2.statusCode, body: d }));
-        });
-        req2.on('error', e => resolve({ error: e.message }));
-        req2.write(testPayload); req2.end();
-      });
-      return sendJSON(res, 200, rawResult);
-    }
-
-    // Create Cashfree order
-    if (p==='/api/cashfree/order' && m==='POST') {
+    // Create Razorpay order
+    if (p==='/api/razorpay/order' && m==='POST') {
       const body = await readJSON(req);
-      const amount = Number(body.amount||0).toFixed(2);
-      const orderId = 'CF_' + Date.now();
+      const amountPaise = Math.round(Number(body.amount||0) * 100); // Razorpay uses paise
+      const orderId = 'rzp_' + Date.now();
       const https = require('https');
       const payload = JSON.stringify({
-        order_id:        orderId,
-        order_amount:    parseFloat(amount),
-        order_currency:  'INR',
-        customer_details: {
-          customer_id:    body.customerId || ('cust_' + Date.now()),
-          customer_name:  body.customerName  || 'Customer',
-          customer_email: body.customerEmail || 'customer@shophere.in',
-          customer_phone: body.customerPhone || '9999999999'
-        },
-        order_meta: {
-          return_url: `https://shophere.in/return?order_id={order_id}`
-        }
+        amount:   amountPaise,
+        currency: 'INR',
+        receipt:  orderId,
+        notes:    { customerName: body.customerName||'', customerPhone: body.customerPhone||'' }
       });
-      const cfResult = await new Promise((resolve, reject) => {
+      const auth = Buffer.from(`${RZP_KEY_ID}:${RZP_KEY_SECRET}`).toString('base64');
+      const rzpResult = await new Promise((resolve, reject) => {
         const req2 = https.request({
-          hostname: CF_BASE,
-          port: 443,
-          method: 'POST',
-          path: '/pg/orders',
+          hostname: 'api.razorpay.com',
+          port: 443, method: 'POST', path: '/v1/orders',
           headers: {
-            'Content-Type':  'application/json',
-            'x-api-version': '2025-01-01',
-            'x-client-id':   CF_APP_ID,
-            'x-client-secret': CF_SECRET,
+            'Content-Type': 'application/json',
+            'Authorization': `Basic ${auth}`,
             'Content-Length': Buffer.byteLength(payload)
           }
         }, (res2) => {
-          let data = '';
-          res2.on('data', c => data += c);
-          res2.on('end', () => { try { resolve(JSON.parse(data)); } catch(e) { reject(e); } });
+          let d = ''; res2.on('data', c => d += c);
+          res2.on('end', () => { try { resolve(JSON.parse(d)); } catch(e) { reject(e); } });
         });
         req2.on('error', reject);
-        req2.write(payload);
-        req2.end();
+        req2.write(payload); req2.end();
       });
-      if (cfResult.message && !cfResult.payment_session_id) {
-        console.error('[CASHFREE] Error:', JSON.stringify(cfResult));
-        const errMsg = cfResult.type === 'authentication_error'
-          ? 'Payment gateway not yet activated. Please contact support.'
-          : (cfResult.message || 'Cashfree order creation failed');
-        return sendJSON(res, 400, { error: errMsg, details: cfResult });
+      if (rzpResult.error) {
+        console.error('[RAZORPAY] Error:', JSON.stringify(rzpResult.error));
+        return sendJSON(res, 400, { error: rzpResult.error.description || 'Razorpay order creation failed' });
       }
+      console.log('[RAZORPAY] Order created:', rzpResult.id);
       return sendJSON(res, 200, {
-        orderId:          cfResult.order_id || orderId,
-        paymentSessionId: cfResult.payment_session_id,
-        appId:            CF_APP_ID,
-        env:              CF_ENV
+        orderId:   rzpResult.id,
+        amount:    rzpResult.amount,
+        currency:  rzpResult.currency,
+        keyId:     RZP_KEY_ID
       });
     }
 
-    // Verify Cashfree payment
-    if (p==='/api/cashfree/verify' && m==='POST') {
+    // Verify Razorpay payment (signature check)
+    if (p==='/api/razorpay/verify' && m==='POST') {
       const body = await readJSON(req);
-      const https = require('https');
-      const cfOrderId = body.orderId;
-      // Fetch order status from Cashfree
-      const cfResult = await new Promise((resolve, reject) => {
-        const req2 = https.request({
-          hostname: CF_BASE,
-          port: 443,
-          method: 'GET',
-          path: `/pg/orders/${cfOrderId}`,
-          headers: {
-            'x-api-version': '2025-01-01',
-            'x-client-id':   CF_APP_ID,
-            'x-client-secret': CF_SECRET
-          }
-        }, (res2) => {
-          let data = '';
-          res2.on('data', c => data += c);
-          res2.on('end', () => { try { resolve(JSON.parse(data)); } catch(e) { reject(e); } });
-        });
-        req2.on('error', reject);
-        req2.end();
-      });
-      const status = cfResult.order_status;
-      if (status === 'PAID') {
-        return sendJSON(res, 200, { success: true, paymentId: cfResult.cf_order_id || cfOrderId, status });
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+      const crypto2 = require('crypto');
+      const expectedSig = crypto2
+        .createHmac('sha256', RZP_KEY_SECRET)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest('hex');
+      if (expectedSig === razorpay_signature) {
+        console.log('[RAZORPAY] Payment verified:', razorpay_payment_id);
+        return sendJSON(res, 200, { success: true, paymentId: razorpay_payment_id });
       }
-      return sendJSON(res, 400, { success: false, error: 'Payment not completed. Status: ' + status });
+      console.error('[RAZORPAY] Signature mismatch!');
+      return sendJSON(res, 400, { success: false, error: 'Payment verification failed' });
     }
 
     // -- ORDERS ----------------------------------------------------------------
