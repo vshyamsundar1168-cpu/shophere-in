@@ -809,8 +809,8 @@ if (false && host && host.endsWith('.onrender.com')) {
     }
 
     // -- RAZORPAY PAYMENT GATEWAY --------------------------------------------
-    const RZP_KEY_ID     = process.env.RAZORPAY_KEY_ID     || 'rzp_live_i3GVk6d3F5AeM7';
-    const RZP_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'jRhEcLdI2T6fxqaBwWnlCSTk';
+    const RZP_KEY_ID     = process.env.RAZORPAY_KEY_ID     || 'rzp_test_placeholder';
+    const RZP_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'placeholder';
 
     // Create Razorpay order
     if (p==='/api/razorpay/order' && m==='POST') {
