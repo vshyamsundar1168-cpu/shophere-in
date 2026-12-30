@@ -1531,6 +1531,22 @@ if (false && host && host.endsWith('.onrender.com')) {
         images.push({ url: finalUrl, type: 'image/jpeg', name: 'pushed' });
       }
 
+      // Build reviews array from pushed reviews
+      const pushedReviews = Array.isArray(body.reviews) ? body.reviews : [];
+      const reviews = pushedReviews.slice(0, 50).map(r => ({
+        name:    (r.name || r.reviewer || 'Customer').trim(),
+        rating:  Math.min(5, Math.max(1, parseFloat(r.rating) || 5)),
+        comment: (r.comment || r.text || r.review || r.opinion || '').trim(),
+        date:    r.date || new Date().toISOString().split('T')[0],
+        verified: r.verified || false,
+        source:  (body.sourceSite || '').trim()
+      })).filter(r => r.comment);
+
+      // Calculate average rating from pushed reviews or use provided rating
+      const pushedRating = parseFloat(body.rating) || 0;
+      const avgRating = pushedRating > 0 ? pushedRating :
+        reviews.length > 0 ? parseFloat((reviews.reduce((s,r) => s + r.rating, 0) / reviews.length).toFixed(1)) : 0;
+
       const prod = {
         id:            nextPid++,
         name,
@@ -1542,8 +1558,8 @@ if (false && host && host.endsWith('.onrender.com')) {
         stock:         parseInt(body.stock) || 10,
         badge:         (body.badge || '').toLowerCase().trim(),
         featured:      false,
-        rating:        0,
-        reviewCount:   0,
+        rating:        avgRating,
+        reviewCount:   parseInt(body.reviewCount) || reviews.length,
         images,
         videos:        [],
         audios:        [],
@@ -1556,9 +1572,19 @@ if (false && host && host.endsWith('.onrender.com')) {
       };
 
       await db.collection('products').insertOne(prod);
+
+      // Save reviews to reviews collection if any
+      if (reviews.length > 0) {
+        await db.collection('reviews').updateOne(
+          { productId: String(prod.id) },
+          { $set: { productId: String(prod.id), reviews, updatedAt: new Date().toISOString() } },
+          { upsert: true }
+        );
+      }
+
       const { _id, ...prodOut } = prod;
-      console.log(`[PUSH] "${prod.name}" from ${prod.supplier} -- id:${prod.id}`);
-      return sendJSON(res, 201, prodOut);
+      console.log(`[PUSH] "${prod.name}" from ${prod.supplier} -- id:${prod.id} rating:${avgRating} reviews:${reviews.length}`);
+      return sendJSON(res, 201, { ...prodOut, reviewsSaved: reviews.length });
     }
 
     // -- SUPPLIER IMPORT -------------------------------------------------------

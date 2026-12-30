@@ -285,6 +285,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       data.sourceSite = host;
       data.pageTitle  = document.title;
 
+      // Scrape reviews, ratings and opinions
+      const reviewData = scrapeReviews();
+      data.rating      = reviewData.rating;
+      data.reviewCount = reviewData.reviewCount;
+      data.reviews     = reviewData.reviews;
+
       // Clean up
       if (data.description && data.description.length > 2000) {
         data.description = data.description.substring(0, 2000) + '…';
@@ -297,3 +303,140 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   return true; // keep channel open for async
 });
+
+// ── Review Scraper (universal) ────────────────────────────────────────────────
+function scrapeReviews() {
+  const reviews = [];
+  let rating = 0;
+  let reviewCount = 0;
+
+  // --- Scrape overall rating ---
+  const ratingSelectors = [
+    '[class*="rating"] [class*="value"], [class*="rating"] span[class*="number"]',
+    '[itemprop="ratingValue"]',
+    '[class*="avg-rating"], [class*="average-rating"], [class*="overall-rating"]',
+    '.rating-score, .review-score, .star-rating span',
+    '[data-rating], [data-score]',
+    '[class*="ratingNumber"], [class*="rating-number"]',
+  ];
+  for (const sel of ratingSelectors) {
+    try {
+      const el = document.querySelector(sel);
+      if (el) {
+        const val = parseFloat(el.innerText || el.getAttribute('data-rating') || el.getAttribute('content') || '');
+        if (val >= 1 && val <= 5) { rating = val; break; }
+      }
+    } catch(e) {}
+  }
+
+  // --- Scrape review count ---
+  const countSelectors = [
+    '[itemprop="reviewCount"], [itemprop="ratingCount"]',
+    '[class*="review-count"], [class*="reviewCount"], [class*="total-review"]',
+    '[class*="rating-count"], [class*="ratingCount"]',
+    '[class*="num-reviews"], [class*="numReviews"]',
+  ];
+  for (const sel of countSelectors) {
+    try {
+      const el = document.querySelector(sel);
+      if (el) {
+        const txt = el.innerText || el.getAttribute('content') || '';
+        const num = parseInt(txt.replace(/[^0-9]/g, ''));
+        if (num > 0) { reviewCount = num; break; }
+      }
+    } catch(e) {}
+  }
+
+  // --- Scrape individual reviews ---
+  const reviewContainerSelectors = [
+    '[class*="review-item"], [class*="reviewItem"], [class*="review-card"]',
+    '[class*="review-block"], [class*="reviewBlock"]',
+    '[itemprop="review"]',
+    '[class*="customer-review"], [class*="customerReview"]',
+    '[class*="user-review"], [class*="userReview"]',
+    '[class*="product-review"], [class*="productReview"]',
+    '.review, .Review, [class*="feedbackItem"]',
+  ];
+
+  let reviewEls = [];
+  for (const sel of reviewContainerSelectors) {
+    try {
+      const els = Array.from(document.querySelectorAll(sel));
+      if (els.length > 0) { reviewEls = els; break; }
+    } catch(e) {}
+  }
+
+  for (const el of reviewEls.slice(0, 30)) {
+    try {
+      // Get reviewer name
+      const nameEl = el.querySelector('[class*="name"], [class*="author"], [class*="reviewer"], [class*="user"], [itemprop="author"]');
+      const name = nameEl ? nameEl.innerText.trim() : 'Customer';
+
+      // Get rating
+      let revRating = 5;
+      const starEl = el.querySelector('[class*="rating"], [class*="star"], [class*="score"]');
+      if (starEl) {
+        const rVal = parseFloat(
+          starEl.getAttribute('data-rating') ||
+          starEl.getAttribute('data-score') ||
+          starEl.getAttribute('aria-label')?.match(/[\d.]+/)?.[0] ||
+          starEl.innerText?.match(/[\d.]+/)?.[0] || '5'
+        );
+        if (rVal >= 1 && rVal <= 5) revRating = rVal;
+
+        // Count filled stars
+        const filledStars = el.querySelectorAll('[class*="filled"], [class*="active"], [class*="full"]');
+        if (filledStars.length >= 1 && filledStars.length <= 5) revRating = filledStars.length;
+      }
+
+      // Get review text/opinion/comment
+      const commentEl = el.querySelector(
+        '[class*="comment"], [class*="text"], [class*="content"], [class*="body"], [class*="description"], [itemprop="reviewBody"], p'
+      );
+      const comment = commentEl ? commentEl.innerText.trim().substring(0, 500) : '';
+      if (!comment) continue; // skip empty reviews
+
+      // Get date
+      const dateEl = el.querySelector('[class*="date"], [class*="time"], time, [itemprop="datePublished"]');
+      const date = dateEl ? (dateEl.getAttribute('datetime') || dateEl.innerText.trim()) : '';
+
+      // Check verified purchase
+      const verified = !!el.querySelector('[class*="verified"], [class*="confirm"], [class*="purchase"]');
+
+      reviews.push({ name, rating: revRating, comment, date, verified });
+    } catch(e) {}
+  }
+
+  // If no reviews scraped but we have a rating, use that
+  if (reviews.length === 0 && rating === 0) {
+    // Try JSON-LD structured data
+    try {
+      const scripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+      for (const s of scripts) {
+        const json = JSON.parse(s.textContent);
+        const target = Array.isArray(json) ? json[0] : json;
+        if (target?.aggregateRating) {
+          rating = parseFloat(target.aggregateRating.ratingValue) || 0;
+          reviewCount = parseInt(target.aggregateRating.reviewCount || target.aggregateRating.ratingCount) || 0;
+        }
+        if (target?.review) {
+          const revArr = Array.isArray(target.review) ? target.review : [target.review];
+          revArr.slice(0, 20).forEach(r => {
+            if (r.reviewBody) {
+              reviews.push({
+                name: r.author?.name || 'Customer',
+                rating: parseFloat(r.reviewRating?.ratingValue) || 5,
+                comment: r.reviewBody.substring(0, 500),
+                date: r.datePublished || '',
+                verified: false
+              });
+            }
+          });
+        }
+        if (rating > 0 || reviews.length > 0) break;
+      }
+    } catch(e) {}
+  }
+
+  return { rating, reviewCount, reviews };
+}

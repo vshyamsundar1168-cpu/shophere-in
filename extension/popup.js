@@ -98,6 +98,19 @@ async function populateForm(d) {
 
   selectedImages = d.images || [];
   renderImages(selectedImages);
+
+  // Show reviews section if reviews/rating found
+  const reviewSection = document.getElementById('reviews-section');
+  if (d.rating > 0 || d.reviewCount > 0 || (d.reviews && d.reviews.length > 0)) {
+    reviewSection.style.display = 'block';
+    document.getElementById('scraped-rating').textContent = d.rating > 0 ? d.rating + '★' : '-';
+    document.getElementById('scraped-reviews').textContent = d.reviewCount > 0 ? d.reviewCount : (d.reviews ? d.reviews.length : 0);
+    if (d.reviews && d.reviews.length > 0) {
+      document.getElementById('reviews-preview').textContent = d.reviews.length + ' review(s) will be pushed with this product';
+    }
+  } else {
+    reviewSection.style.display = 'none';
+  }
 }
 
 // ── Images ────────────────────────────────────────────────────────────────────
@@ -167,6 +180,10 @@ async function pushProduct() {
     sourceSite:    scrapedData ? scrapedData.sourceSite : '',
     supplierPrice: parseFloat(document.getElementById('prod_supplierPrice').value) || 0,
     pushToken,
+    // Reviews, ratings, opinions from scraped data
+    rating:        scrapedData ? (parseFloat(scrapedData.rating) || 0) : 0,
+    reviewCount:   scrapedData ? (parseInt(scrapedData.reviewCount) || 0) : 0,
+    reviews:       scrapedData ? (scrapedData.reviews || []) : [],
   };
 
   try {
@@ -178,7 +195,7 @@ async function pushProduct() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Server returned ' + res.status);
 
-    showStatus('pushStatus', 'success', '✅ "' + name + '" pushed! Product ID: #' + data.id);
+    showStatus('pushStatus', 'success', '✅ "' + name + '" pushed! Product ID: #' + data.id + (data.reviewsSaved ? ' | ' + data.reviewsSaved + ' reviews saved' : ''));
     btn.textContent      = '✅ Pushed!';
     btn.style.background = '#16a34a';
     chrome.storage.sync.set({ lastMarkup: document.getElementById('markup_slider').value });
