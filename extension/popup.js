@@ -186,6 +186,38 @@ async function pushProduct() {
     reviews:       scrapedData ? (scrapedData.reviews || []) : [],
   };
 
+  // Override with manual rating/reviews if provided
+  const manualRating = parseFloat(document.getElementById('manual_rating')?.value) || 0;
+  const manualCount  = parseInt(document.getElementById('manual_review_count')?.value) || 0;
+  const manualText   = (document.getElementById('manual_reviews')?.value || '').trim();
+
+  if (manualRating > 0) payload.rating = manualRating;
+  if (manualCount  > 0) payload.reviewCount = manualCount;
+
+  // Parse manual reviews: Name|Stars|Comment
+  if (manualText) {
+    const manualReviews = manualText.split('\n').map(line => {
+      const parts = line.split('|');
+      if (parts.length >= 3) {
+        return {
+          name:    parts[0].trim() || 'Customer',
+          rating:  Math.min(5, Math.max(1, parseFloat(parts[1]) || 5)),
+          comment: parts.slice(2).join('|').trim(),
+          date:    new Date().toISOString().split('T')[0],
+          verified: false
+        };
+      } else if (parts.length === 1 && line.trim()) {
+        return { name: 'Customer', rating: 5, comment: line.trim(), date: new Date().toISOString().split('T')[0], verified: false };
+      }
+      return null;
+    }).filter(Boolean);
+
+    if (manualReviews.length > 0) {
+      payload.reviews = [...(payload.reviews || []), ...manualReviews];
+      if (!payload.reviewCount) payload.reviewCount = payload.reviews.length;
+    }
+  }
+
   try {
     const res  = await fetch(storeUrl + '/api/push-product', {
       method:  'POST',

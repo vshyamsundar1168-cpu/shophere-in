@@ -286,11 +286,46 @@ if(window.location.protocol==='file:'){
   <!-- REVIEWS TAB -->
   <div id="tab-reviews" class="tab">
     <div class="sec">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+        <h3 style="font-size:.95rem;font-weight:700">⭐ Customer Reviews</h3>
+        <button onclick="openAddReviewModal()" style="padding:9px 18px;background:#f97316;color:#fff;border:none;border-radius:8px;font-size:.84rem;font-weight:700;cursor:pointer">+ Add Reviews</button>
+      </div>
       <div style="overflow-x:auto">
         <table class="data-table">
-          <thead><tr><th>Product</th><th>Reviewer</th><th>Rating</th><th>Review</th><th>Date</th></tr></thead>
+          <thead><tr><th>Product</th><th>Reviewer</th><th>Rating</th><th>Review</th><th>Date</th><th>Action</th></tr></thead>
           <tbody id="reviewsBody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD REVIEWS MODAL -->
+  <div class="overlay" id="addReviewModal">
+    <div class="modal" style="max-width:520px">
+      <div class="modal-hdr"><h3>⭐ Add Reviews to Product</h3><button class="modal-close" onclick="closeOverlay('addReviewModal')"></button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Select Product</label>
+          <select id="rev_productId" style="width:100%;padding:9px 12px;border:1.5px solid var(--b);border-radius:8px;font-size:.86rem;outline:none">
+            <option value="">-- Select Product --</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Overall Rating</label>
+            <input type="number" id="rev_rating" min="1" max="5" step="0.1" placeholder="4.5" style="width:100%;padding:9px 12px;border:1.5px solid var(--b);border-radius:8px;font-size:.86rem">
+          </div>
+          <div class="form-group">
+            <label>Total Review Count</label>
+            <input type="number" id="rev_count" min="0" placeholder="128" style="width:100%;padding:9px 12px;border:1.5px solid var(--b);border-radius:8px;font-size:.86rem">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Reviews (one per line: Name|Stars|Comment)</label>
+          <textarea id="rev_text" rows="8" placeholder="Priya Sharma|5|Excellent quality saree, very beautiful!&#10;Ravi Kumar|4|Good product, fast delivery, satisfied&#10;Meena Reddy|5|Beautiful design, worth buying&#10;Anjali|4|Nice fabric and color&#10;Sunita|5|Superb quality, ordering again" style="width:100%;padding:9px 12px;border:1.5px solid var(--b);border-radius:8px;font-size:.84rem;font-family:inherit"></textarea>
+          <small style="color:var(--m)">Format: Name|Stars(1-5)|Review text — one review per line</small>
+        </div>
+        <button onclick="saveProductReviews()" style="width:100%;padding:11px;background:#f97316;color:#fff;border:none;border-radius:8px;font-size:.88rem;font-weight:700;cursor:pointer;margin-top:8px">💾 Save Reviews</button>
       </div>
     </div>
   </div>
@@ -3017,12 +3052,99 @@ async function loadReviews() {
       <td>${r.productName}</td>
       <td>${r.name || 'Anonymous'}</td>
       <td>${'&#9733;'.repeat(r.rating || 0)}${'&#9734;'.repeat(5 - (r.rating || 0))}</td>
-      <td style="max-width:200px;font-size:.8rem">${r.text || ''}</td>
+      <td style="max-width:200px;font-size:.8rem">${r.text || r.comment || ''}</td>
       <td>${r.date ? new Date(r.date).toLocaleDateString('en-IN') : ''}</td>
-    </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--m);padding:32px">No reviews yet</td></tr>';
+      <td><button onclick="deleteReview('${r.productId}','${r.name}')" style="padding:3px 8px;background:#fee2e2;color:#dc2626;border:none;border-radius:4px;cursor:pointer;font-size:.75rem">Delete</button></td>
+    </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--m);padding:32px">No reviews yet. Click "+ Add Reviews" to add some!</td></tr>';
   } catch (e) {
     toast('x Error loading reviews: ' + e.message);
   }
+}
+
+async function openAddReviewModal() {
+  // Load products into dropdown
+  try {
+    const res = await fetch('/api/products?limit=500&admin=true');
+    const data = await res.json();
+    const prods = data.products || data;
+    const sel = document.getElementById('rev_productId');
+    sel.innerHTML = '<option value="">-- Select Product --</option>' +
+      prods.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  } catch(e) {}
+  document.getElementById('rev_rating').value = '';
+  document.getElementById('rev_count').value = '';
+  document.getElementById('rev_text').value = '';
+  openOverlay('addReviewModal');
+}
+
+async function saveProductReviews() {
+  const productId = document.getElementById('rev_productId').value;
+  if (!productId) { toast('Please select a product'); return; }
+  const rating  = parseFloat(document.getElementById('rev_rating').value) || 0;
+  const count   = parseInt(document.getElementById('rev_count').value) || 0;
+  const rawText = document.getElementById('rev_text').value.trim();
+
+  const reviews = rawText.split('\n').map(line => {
+    const parts = line.split('|');
+    if (parts.length >= 3) {
+      return {
+        name:    parts[0].trim() || 'Customer',
+        rating:  Math.min(5, Math.max(1, parseFloat(parts[1]) || 5)),
+        comment: parts.slice(2).join('|').trim(),
+        date:    new Date().toISOString().split('T')[0],
+        verified: false
+      };
+    } else if (line.trim()) {
+      return { name: 'Customer', rating: 5, comment: line.trim(), date: new Date().toISOString().split('T')[0], verified: false };
+    }
+    return null;
+  }).filter(Boolean);
+
+  if (reviews.length === 0 && rating === 0) { toast('Please add at least one review or rating'); return; }
+
+  try {
+    // Save reviews
+    const res = await fetch('/api/reviews/' + productId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviews })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    // Update product rating if provided
+    if (rating > 0 || count > 0) {
+      const upd = {};
+      if (rating > 0) upd.rating = rating;
+      if (count > 0)  upd.reviewCount = count;
+      await fetch('/api/products/' + productId, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(upd)
+      });
+    }
+
+    toast('✅ ' + reviews.length + ' reviews saved!');
+    closeOverlay('addReviewModal');
+    loadReviews();
+  } catch(e) {
+    toast('Error saving reviews: ' + e.message);
+  }
+}
+
+async function deleteReview(productId, reviewerName) {
+  if (!confirm('Delete review by "' + reviewerName + '"?')) return;
+  try {
+    const rr = await fetch('/api/reviews/' + productId);
+    const revs = await rr.json();
+    const updated = revs.filter(r => r.name !== reviewerName);
+    await fetch('/api/reviews/' + productId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviews: updated })
+    });
+    toast('Review deleted');
+    loadReviews();
+  } catch(e) { toast('Error: ' + e.message); }
 }
 </script>
 

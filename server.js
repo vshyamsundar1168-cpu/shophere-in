@@ -953,9 +953,44 @@ if (false && host && host.endsWith('.onrender.com')) {
     if(rm && m==='POST'){
       const body=await readJSON(req);
       const pid=rm[1];
+      const db = getDb();
+
+      // Bulk save: { reviews: [...] } — from admin or push extension
+      if (Array.isArray(body.reviews)) {
+        const reviews = body.reviews.map(r => ({
+          id:       Date.now() + Math.random(),
+          name:     (r.name || 'Customer').trim(),
+          rating:   Math.min(5, Math.max(1, parseFloat(r.rating) || 5)),
+          text:     (r.comment || r.text || '').trim(),
+          date:     r.date || new Date().toISOString(),
+          verified: r.verified || false,
+          source:   r.source || ''
+        })).filter(r => r.text);
+
+        // Merge with existing reviews (don't duplicate)
+        const existing = await db.collection('reviews').findOne({ productId: pid });
+        const existingRevs = (existing && existing.reviews) || [];
+        const merged = [...reviews, ...existingRevs].slice(0, 100);
+
+        await db.collection('reviews').updateOne(
+          { productId: pid },
+          { $set: { productId: pid, reviews: merged, updatedAt: new Date().toISOString() } },
+          { upsert: true }
+        );
+
+        // Update product rating
+        if (merged.length > 0) {
+          const avgRating = Math.round((merged.reduce((s,r)=>s+(r.rating||0),0)/merged.length)*10)/10;
+          await db.collection('products').updateOne({ id: +pid }, { $set: { rating: avgRating, reviewCount: merged.length } });
+        }
+
+        console.log(`[REVIEWS] saved ${reviews.length} reviews for product ${pid}`);
+        return sendJSON(res, 201, { ok: true, saved: reviews.length, total: merged.length });
+      }
+
+      // Single review: { name, text, rating } — from customer on website
       if(!body.name||!body.text) return sendJSON(res,400,{error:'Name and text required'});
       const rev={id:Date.now(),name:body.name,rating:Math.min(5,Math.max(1,parseInt(body.rating)||5)),text:body.text,date:new Date().toISOString()};
-      const db = getDb();
       const revResult = await db.collection('reviews').findOneAndUpdate(
         { productId: pid },
         { $push: { reviews: { $each: [rev], $position: 0 } } },
