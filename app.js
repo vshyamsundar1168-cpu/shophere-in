@@ -218,10 +218,7 @@ async function loadSettings(){
     // Per-banner textColor is applied directly on h1/p via inline style so no override needed
     if(s.bannerTextColor) dynCSS += `.hero-slide h1,.hero-slide p{color:${s.bannerTextColor}}`;
 
-    // Apply combined dynamic style
-    let dynStyle = document.getElementById('dynamic-colors');
-    if(!dynStyle){ dynStyle=document.createElement('style'); dynStyle.id='dynamic-colors'; document.head.appendChild(dynStyle); }
-    if(dynCSS) dynStyle.textContent = dynCSS;
+    // Apply combined dynamic style - moved to after all CSS collected below
     // Banner size
     if(s.bannerSizeVal && s.bannerSizeUnit){
       const slider = document.getElementById('heroSlider');
@@ -245,6 +242,30 @@ async function loadSettings(){
       const inner=document.getElementById('marqueeText');
       if(inner) inner.innerHTML=[...parts,...parts].map(t=>`<span>${t}</span>`).join('');
     }
+    // Announcement bar + scrolling bar colors
+    if(s.colorAnnoBg || s.colorAnnoText){
+      const annoBar = document.getElementById('topBar');
+      const scrollBar = document.querySelector('.marquee-wrap');
+      if(annoBar){
+        if(s.colorAnnoBg) annoBar.style.background = s.colorAnnoBg;
+        if(s.colorAnnoText) annoBar.style.color = s.colorAnnoText;
+      }
+      if(scrollBar){
+        if(s.colorAnnoBg) scrollBar.style.background = s.colorAnnoBg;
+        if(s.colorAnnoText) scrollBar.style.color = s.colorAnnoText;
+      }
+      // Also add to dynamic CSS
+      if(s.colorAnnoBg) dynCSS += `#topBar,.marquee-wrap{background:${s.colorAnnoBg}!important}`;
+      if(s.colorAnnoText) dynCSS += `#topBar,.marquee-wrap,.marquee-wrap span{color:${s.colorAnnoText}!important}`;
+    }
+    if(s.colorTopBarText){
+      dynCSS += `#topBar{color:${s.colorTopBarText}!important}`;
+    }
+
+    // Update dynamic style with all collected CSS
+    let dynStyle = document.getElementById('dynamic-colors');
+    if(!dynStyle){ dynStyle=document.createElement('style'); dynStyle.id='dynamic-colors'; document.head.appendChild(dynStyle); }
+    if(dynCSS) dynStyle.textContent = dynCSS;
     const ft=document.getElementById('footerText'); if(ft&&s.footerText) ft.textContent=s.footerText;
     // #15 copyright 2026
     const fc=document.getElementById('footerCopy');

@@ -1526,7 +1526,7 @@ if (false && host && host.endsWith('.onrender.com')) {
       // Build images array from URLs -- mirror through Cloudinary to avoid hotlink blocking
       const imageUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
       const images = [];
-      for (const url of imageUrls.slice(0, 5)) {
+      for (const url of imageUrls.slice(0, 20)) {
         const finalUrl = await mirrorImageToCloudinary(url);
         images.push({ url: finalUrl, type: 'image/jpeg', name: 'pushed' });
       }
@@ -1599,7 +1599,7 @@ if (false && host && host.endsWith('.onrender.com')) {
         const imageUrls = (row.imageUrl || row.image || row.images || '')
           .split(/[,|;]+/).map(s => s.trim()).filter(Boolean);
         const images = [];
-        for (const imgUrl of imageUrls.slice(0, 3)) {
+        for (const imgUrl of imageUrls.slice(0, 20)) {
           const finalUrl = await mirrorImageToCloudinary(imgUrl);
           images.push({ url: finalUrl, type: 'image/jpeg', name: 'imported' });
         }
