@@ -179,7 +179,7 @@ document.addEventListener('click',e=>{
 // -- Settings ------------------------------------------------------------------
 async function loadSettings(){
   try{
-    const s=await fetch('/api/settings').then(r=>r.json());
+    const s=await fetch('/api/settings?t='+Date.now()).then(r=>r.json());
     storeSettings=s;
     // Store name + logo in header &mdash; preserve new design colors
     const logoText=document.getElementById('logoText');

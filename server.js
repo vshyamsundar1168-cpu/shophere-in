@@ -367,21 +367,41 @@ async function uploadToCloudinary(fileData, mimeType, filename) {
 async function mirrorImageToCloudinary(imageUrl) {
   if (!imageUrl || !imageUrl.startsWith('http')) return imageUrl;
   if (imageUrl.includes('backblazeb2.com')) return imageUrl;
+  if (imageUrl.includes('/api/b2img/')) return imageUrl;
 
   return new Promise((resolve) => {
     try {
       const https  = require('https');
       const http2  = require('http');
       const client = imageUrl.startsWith('https') ? https : http2;
-      const req = client.get(imageUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': new URL(imageUrl).origin },
-        timeout: 15000
+      let parsedUrl;
+      try { parsedUrl = new URL(imageUrl); } catch(e) { resolve(imageUrl); return; }
+
+      const req = client.get({
+        hostname: parsedUrl.hostname,
+        path: parsedUrl.pathname + parsedUrl.search,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Referer': parsedUrl.origin + '/',
+          'sec-fetch-dest': 'image',
+          'sec-fetch-mode': 'no-cors',
+          'sec-fetch-site': 'cross-site'
+        },
+        timeout: 20000
       }, (res) => {
+        // Follow redirects
+        if ((res.statusCode === 301 || res.statusCode === 302) && res.headers.location) {
+          mirrorImageToCloudinary(res.headers.location).then(resolve);
+          return;
+        }
         if (res.statusCode !== 200) { resolve(imageUrl); return; }
         const chunks = [];
         res.on('data', c => chunks.push(c));
         res.on('end', async () => {
           const data = Buffer.concat(chunks);
+          if (data.length < 100) { resolve(imageUrl); return; } // too small = error page
           const mt   = (res.headers['content-type'] || 'image/jpeg').split(';')[0].trim();
           const ext  = mt.includes('png') ? '.png' : mt.includes('gif') ? '.gif' : mt.includes('webp') ? '.webp' : '.jpg';
           const b2Url = await uploadToB2(data, mt, 'supplier' + ext);
