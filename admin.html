@@ -348,19 +348,24 @@ if(window.location.protocol==='file:'){
 
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
             <div class="form-group" style="margin:0">
-              <label> Announcement Bar Text</label>
+              <label>🔤 Scrolling Bar Text</label>
               <input type="color" id="st_colorAnnoText" value="#ffffff" style="height:38px;border-radius:8px;border:1.5px solid var(--b);padding:3px;width:100%">
-              <small style="color:var(--m)">Scrolling bar text</small>
+              <small style="color:var(--m)">Top scrolling bar text color</small>
             </div>
             <div class="form-group" style="margin:0">
-              <label> Announcement Bar BG</label>
+              <label>🎨 Scrolling Bar BG</label>
               <input type="color" id="st_colorAnnoBg" value="#1e293b" style="height:38px;border-radius:8px;border:1.5px solid var(--b);padding:3px;width:100%">
-              <small style="color:var(--m)">Scrolling bar background</small>
+              <small style="color:var(--m)">Top scrolling bar background</small>
             </div>
             <div class="form-group" style="margin:0">
-              <label> Top Bar Text</label>
+              <label>🔤 Announcement Text</label>
               <input type="color" id="st_colorTopBarText" value="#ffffff" style="height:38px;border-radius:8px;border:1.5px solid var(--b);padding:3px;width:100%">
-              <small style="color:var(--m)">Announcement bar</small>
+              <small style="color:var(--m)">2nd bar text color</small>
+            </div>
+            <div class="form-group" style="margin:0">
+              <label>🎨 Announcement BG</label>
+              <input type="color" id="st_colorTopBarBg" value="#0ea5e9" style="height:38px;border-radius:8px;border:1.5px solid var(--b);padding:3px;width:100%">
+              <small style="color:var(--m)">2nd bar background color</small>
             </div>
           </div>
 
@@ -2053,7 +2058,8 @@ async function saveSettings() {
    'faqText','st_faq'].forEach((k,i,a) => { if (i%2===0) fd.append(k, gv(a[i+1])||''); });
   // Colors
   [['colorAnnoText','st_colorAnnoText'],['colorAnnoBg','st_colorAnnoBg'],
-   ['colorTopBarText','st_colorTopBarText'],['colorProdName','st_colorProdName'],
+   ['colorTopBarText','st_colorTopBarText'],['colorTopBarBg','st_colorTopBarBg'],
+   ['colorProdName','st_colorProdName'],
    ['colorProdPrice','st_colorProdPrice'],['colorProdBrand','st_colorProdBrand'],
    ['colorHeading','st_colorHeading'],['colorBody','st_colorBody'],['colorLink','st_colorLink'],
    ['colorFooterText','st_colorFooterText'],['colorFooterHead','st_colorFooterHead'],
@@ -3350,7 +3356,8 @@ async function loadSettings() {
     // Text colors &mdash; area by area
     const colorMap = {
       'st_colorAnnoText':'colorAnnoText','st_colorAnnoBg':'colorAnnoBg',
-      'st_colorTopBarText':'colorTopBarText','st_colorProdName':'colorProdName',
+      'st_colorTopBarText':'colorTopBarText','st_colorTopBarBg':'colorTopBarBg',
+      'st_colorProdName':'colorProdName',
       'st_colorProdPrice':'colorProdPrice','st_colorProdBrand':'colorProdBrand',
       'st_colorHeading':'colorHeading','st_colorBody':'colorBody','st_colorLink':'colorLink',
       'st_colorFooterText':'colorFooterText','st_colorFooterHead':'colorFooterHead',

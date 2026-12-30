@@ -248,23 +248,25 @@ async function loadSettings(){
       const inner=document.getElementById('marqueeText');
       if(inner) inner.innerHTML=[...parts,...parts].map(t=>`<span>${t}</span>`).join('');
     }
-    // Announcement bar + scrolling bar colors
+    // Bar 1: Scrolling text bar (marqueeBar) — independent colors
     if(s.colorAnnoBg || s.colorAnnoText){
-      const annoBar = document.getElementById('topBar');
       const marqueeBar = document.getElementById('marqueeBar');
-      if(annoBar){
-        if(s.colorAnnoBg) annoBar.style.background = s.colorAnnoBg;
-        if(s.colorAnnoText) annoBar.style.color = s.colorAnnoText;
-      }
       if(marqueeBar){
         if(s.colorAnnoBg) marqueeBar.style.background = s.colorAnnoBg;
         if(s.colorAnnoText) marqueeBar.style.color = s.colorAnnoText;
       }
-      if(s.colorAnnoBg) dynCSS += `#topBar,#marqueeBar,.marquee-bar{background:${s.colorAnnoBg}!important}`;
-      if(s.colorAnnoText) dynCSS += `#topBar,#marqueeBar,.marquee-bar,.marquee-inner,.marquee-inner span{color:${s.colorAnnoText}!important}`;
+      if(s.colorAnnoBg) dynCSS += `#marqueeBar,.marquee-bar{background:${s.colorAnnoBg}!important}`;
+      if(s.colorAnnoText) dynCSS += `#marqueeBar,.marquee-bar,.marquee-inner,.marquee-inner span{color:${s.colorAnnoText}!important}`;
     }
-    if(s.colorTopBarText){
-      dynCSS += `#topBar{color:${s.colorTopBarText}!important}`;
+    // Bar 2: Announcement bar (topBar) — independent colors
+    if(s.colorTopBarBg || s.colorTopBarText){
+      const topBar = document.getElementById('topBar');
+      if(topBar){
+        if(s.colorTopBarBg) topBar.style.background = s.colorTopBarBg;
+        if(s.colorTopBarText) topBar.style.color = s.colorTopBarText;
+      }
+      if(s.colorTopBarBg) dynCSS += `#topBar,.top-bar{background:${s.colorTopBarBg}!important}`;
+      if(s.colorTopBarText) dynCSS += `#topBar,.top-bar,#topBarInner{color:${s.colorTopBarText}!important}`;
     }
 
     // Update dynamic style with all collected CSS
