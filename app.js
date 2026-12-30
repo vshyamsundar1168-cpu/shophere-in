@@ -232,7 +232,13 @@ async function loadSettings(){
     // #20 Free shipping threshold
     const thresh=parseFloat(s.freeShippingThreshold)||0;
     const bar=document.getElementById('topBar');
-    if(bar){
+    const topBarInner=document.getElementById('topBarInner');
+    if(bar && topBarInner){
+      let txt = '';
+      if(thresh>0) txt = `🚚 Free shipping on orders above ₹${thresh.toLocaleString('en-IN')}${s.announcementBar?' | '+s.announcementBar:''}`;
+      else if(s.announcementBar) txt = s.announcementBar;
+      if(txt) topBarInner.textContent = txt;
+    } else if(bar){
       if(thresh>0) bar.innerHTML=`[+] Free shipping on orders above <strong>&#8377;${thresh.toLocaleString('en-IN')}</strong>${s.announcementBar?' | '+s.announcementBar:''}`;
       else if(s.announcementBar) bar.textContent=s.announcementBar;
     }
@@ -245,18 +251,17 @@ async function loadSettings(){
     // Announcement bar + scrolling bar colors
     if(s.colorAnnoBg || s.colorAnnoText){
       const annoBar = document.getElementById('topBar');
-      const scrollBar = document.querySelector('.marquee-wrap');
+      const marqueeBar = document.getElementById('marqueeBar');
       if(annoBar){
         if(s.colorAnnoBg) annoBar.style.background = s.colorAnnoBg;
         if(s.colorAnnoText) annoBar.style.color = s.colorAnnoText;
       }
-      if(scrollBar){
-        if(s.colorAnnoBg) scrollBar.style.background = s.colorAnnoBg;
-        if(s.colorAnnoText) scrollBar.style.color = s.colorAnnoText;
+      if(marqueeBar){
+        if(s.colorAnnoBg) marqueeBar.style.background = s.colorAnnoBg;
+        if(s.colorAnnoText) marqueeBar.style.color = s.colorAnnoText;
       }
-      // Also add to dynamic CSS
-      if(s.colorAnnoBg) dynCSS += `#topBar,.marquee-wrap{background:${s.colorAnnoBg}!important}`;
-      if(s.colorAnnoText) dynCSS += `#topBar,.marquee-wrap,.marquee-wrap span{color:${s.colorAnnoText}!important}`;
+      if(s.colorAnnoBg) dynCSS += `#topBar,#marqueeBar,.marquee-bar{background:${s.colorAnnoBg}!important}`;
+      if(s.colorAnnoText) dynCSS += `#topBar,#marqueeBar,.marquee-bar,.marquee-inner,.marquee-inner span{color:${s.colorAnnoText}!important}`;
     }
     if(s.colorTopBarText){
       dynCSS += `#topBar{color:${s.colorTopBarText}!important}`;
